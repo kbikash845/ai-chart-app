@@ -1,103 +1,145 @@
-import Image from "next/image";
+'use client'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowUp, Bot, Trash2 } from 'lucide-react'
 
 export default function Home() {
-  return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              app/page.js
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+  const [message, setMessage] = useState('')
+  const [messages, setMessages] = useState([])
+  const [loading, setLoading] = useState(false)
+  const chatEndRef = useRef(null)
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+  const HandleChat = async () => {
+    if (!message.trim()) return
+
+    setMessages((prev) => [...prev, { role: 'user', content: message }])
+    setLoading(true)
+
+    try {
+      const _response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message }),
+      })
+      const data = await _response.json()
+
+      setMessages((prev) => [
+        ...prev,
+        { role: 'assistant', content: data.response || '⚠️ Error: No response' },
+      ])
+    } catch (error) {
+      console.error(error)
+      setMessages((prev) => [
+        ...prev,
+        { role: 'assistant', content: '⚠️ Failed to fetch response' },
+      ])
+    } finally {
+      setLoading(false)
+      setMessage('')
+    }
+  }
+
+  // Auto-scroll to bottom
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }, [messages, loading])
+
+  // Handle Enter key press
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault()
+      HandleChat()
+    }
+  }
+
+  return (
+    <div className="min-h-screen flex flex-col bg-gradient-to-br from-slate-900 via-indigo-950 to-purple-900 text-white">
+      {/* Header */}
+      <header className="px-6 py-4 flex items-center justify-between bg-black/40 backdrop-blur-lg sticky top-0 z-10 border-b border-white/10">
+        <div className="flex items-center gap-2">
+          <div className="h-9 w-9 rounded-xl bg-white/10 grid place-items-center">
+            <Bot className="h-5 w-5" />
+          </div>
+          <h1 className="text-lg font-bold tracking-wide">AI Assistant</h1>
         </div>
+        <button
+          className="rounded-lg p-2 bg-white/10 hover:bg-white/20 transition"
+          onClick={() => setMessages([])}
+        >
+          <Trash2 className="h-5 w-5" />
+        </button>
+      </header>
+
+      {/* Chat Area */}
+      <main className="flex-1 overflow-y-auto px-4 sm:px-6 py-6 space-y-4">
+        {messages.length === 0 ? (
+          <div className="flex justify-start">
+            <div className="max-w-[75%] rounded-2xl px-4 py-3 text-sm bg-white/90 text-slate-900 shadow">
+              👋 Hi! I’m your AI. Ask me anything ✨
+            </div>
+          </div>
+        ) : (
+          messages.map((msg, idx) => (
+            <div
+              key={idx}
+              className={`flex items-end gap-2 ${
+                msg.role === 'user' ? 'justify-end' : 'justify-start'
+              }`}
+            >
+              {msg.role === 'assistant' && (
+                <div className="h-8 w-8 rounded-full bg-indigo-600 grid place-items-center">
+                  <Bot className="h-4 w-4 text-white" />
+                </div>
+              )}
+              <div
+                className={`max-w-[75%] rounded-2xl px-4 py-3 text-sm shadow leading-relaxed ${
+                  msg.role === 'user'
+                    ? 'bg-indigo-600 text-white rounded-br-none'
+                    : 'bg-white/90 text-slate-900 rounded-bl-none'
+                }`}
+              >
+                {msg.content}
+              </div>
+            </div>
+          ))
+        )}
+
+        {loading && (
+          <div className="flex justify-start gap-2 items-end">
+            <div className="h-8 w-8 rounded-full bg-indigo-600 grid place-items-center">
+              <Bot className="h-4 w-4 text-white" />
+            </div>
+            <div className="max-w-[75%] rounded-2xl px-4 py-3 text-sm bg-white/70 text-slate-700 shadow">
+              <span className="flex gap-1">
+                <span className="w-2 h-2 bg-slate-500 rounded-full animate-bounce"></span>
+                <span className="w-2 h-2 bg-slate-500 rounded-full animate-bounce [animation-delay:200ms]"></span>
+                <span className="w-2 h-2 bg-slate-500 rounded-full animate-bounce [animation-delay:400ms]"></span>
+              </span>
+            </div>
+          </div>
+        )}
+        <div ref={chatEndRef} />
       </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
+
+      {/* Input Bar */}
+      <footer className="border-t border-white/10 bg-black/40 backdrop-blur-lg p-4">
+        <div className="flex gap-2 items-end">
+          <textarea
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+            onKeyDown={handleKeyDown}
+            rows={1}
+            placeholder="Type your message... (Enter to send)"
+            className="flex-1 resize-none rounded-2xl bg-white/90 text-slate-900 placeholder:text-slate-500 px-4 py-3 text-sm leading-6 focus:outline-none shadow"
           />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
+          <button
+            className="shrink-0 rounded-2xl p-3 bg-indigo-600 hover:bg-indigo-500 transition inline-flex items-center justify-center disabled:bg-indigo-600/50"
+            onClick={HandleChat}
+            disabled={loading}
+          >
+            {loading ? '...' : <ArrowUp className="h-5 w-5" />}
+          </button>
+        </div>
       </footer>
     </div>
-  );
+  )
 }
